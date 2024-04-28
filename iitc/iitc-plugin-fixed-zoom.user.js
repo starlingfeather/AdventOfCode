@@ -2,7 +2,7 @@
 // @id             iitc-plugin-fixed-zoom
 // @name           IITC plugin: Fixed Zoom
 // @category       Tweak
-// @version        2.4.1.20170323.172100
+// @version        2.4.1.20240428.141336
 // @description    Manual control of zoom/
 // @match          https://intel.ingress.com/*
 // @grant          none
