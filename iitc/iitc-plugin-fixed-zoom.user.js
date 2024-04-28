@@ -1,18 +1,10 @@
 // ==UserScript==
-// @id             iitc-plugin-fixed-zoom@Nexis
+// @id             iitc-plugin-fixed-zoom
 // @name           IITC plugin: Fixed Zoom
-// @category       Info
+// @category       Tweak
 // @version        2.4.1.20170323.172100
-// @namespace      https://github.com/jonatkins/ingress-intel-total-conversion
-// @updateURL      http://nexis.in/iitc/iitc-plugin-fixed-zoom.user.js
-// @downloadURL    http://nexis.in/iitc/iitc-plugin-fixed-zoom.user.js
-// @description    [jonatkins-test-2017-03-23-172100] Manual control of zoom/
-// @include        https://www.ingress.com/intel*
-// @include        http://www.ingress.com/intel*
-// @include        *://*.ingress.com/intel*
-// @include        *://*.ingress.com/mission/*
-// @match          *://*.ingress.com/intel*
-// @match          *://*.ingress.com/mission/*
+// @description    Manual control of zoom/
+// @match          https://intel.ingress.com/*
 // @grant          none
 // ==/UserScript==
 
@@ -26,15 +18,6 @@
 function wrapper(plugin_info) {
 // ensure plugin framework is there, even if iitc is not yet loaded
 if(typeof window.plugin !== 'function') window.plugin = function() {};
-
-//PLUGIN AUTHORS: writing a plugin outside of the IITC build environment? if so, delete these lines!!
-//(leaving them in place might break the 'About IITC' page or break update checks)
-plugin_info.buildName = 'jonatkins-test';
-plugin_info.dateTimeVersion = '20170323.172100';
-plugin_info.pluginId = 'map-fixed-zoom';
-//END PLUGIN AUTHORS NOTE
-
-// PLUGIN START ////////////////////////////////////////////////////////
 
 // use own namespace for plugin
 window.plugin.fixedZoom = function() {};
@@ -101,8 +84,8 @@ var setup =  function() {
     //10  2500, 
     //11  800, 
     //12  300, 
-    //13  0, //All Lonks
-    //14  0  //All Lonks
+    //13  0, //All Links
+    //14  0  //All Links
     // >14 - All portals
   $('body').append('\
   <select onchange="window.plugin.fixedZoom.changeLevel()" id="fixed_zoom_level_select">\
