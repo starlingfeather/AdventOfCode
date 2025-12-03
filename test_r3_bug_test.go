@@ -1,10 +1,10 @@
 package main
 
 import (
-	"fmt"
+	"testing"
 )
 
-func TestR3Bug() {
+func TestR3Bug(t *testing.T) {
 	// Simulate the exact scenario from input.txt
 	dial := 97
 	runningSumCrossings := 6091
@@ -32,19 +32,19 @@ func TestR3Bug() {
 		}
 	}
 	
-	fmt.Printf("Dial: %d, R3 -> %d\n", dial, newDial)
-	fmt.Printf("zeroCrossings: %d\n", zeroCrossings)
-	fmt.Printf("endsAtZero: %v\n", endsAtZero)
-	fmt.Printf("timesAtZero: %d\n", timesAtZero)
-	fmt.Printf("Running sum before: %d\n", runningSumCrossings)
+	t.Logf("Dial: %d, R3 -> %d", dial, newDial)
+	t.Logf("zeroCrossings: %d", zeroCrossings)
+	t.Logf("endsAtZero: %v", endsAtZero)
+	t.Logf("timesAtZero: %d", timesAtZero)
+	t.Logf("Running sum before: %d", runningSumCrossings)
 	
 	runningSumCrossings += timesAtZero
 	
-	fmt.Printf("Running sum after: %d (should be %d)\n", runningSumCrossings, 6091+timesAtZero)
+	t.Logf("Running sum after: %d (should be %d)", runningSumCrossings, 6091+timesAtZero)
 	
-	if runningSumCrossings != 6092 {
-		fmt.Printf("BUG: Running sum should be 6092 but got %d\n", runningSumCrossings)
+	expectedRunningSum := 6092
+	if runningSumCrossings != expectedRunningSum {
+		t.Errorf("Running sum should be %d but got %d", expectedRunningSum, runningSumCrossings)
 	}
 }
-
 

@@ -8,6 +8,39 @@ import (
 	"testing"
 )
 
+// computeTimesAtZero is a test helper that calculates the total number of times
+// the dial points at zero during an operation, using the same logic as the production code.
+// This helper encapsulates the business rules for counting zero crossings and endings.
+//
+// Parameters:
+//   - dial: the starting dial value
+//   - newDial: the ending dial value after the operation
+//   - zeroCrossings: the number of zero crossings during the operation
+//
+// Returns the total number of times the dial points at zero.
+func computeTimesAtZero(dial int, newDial int, zeroCrossings int) int {
+	endsAtZero := (newDial == 0)
+	if endsAtZero {
+		// Always count ending at 0
+		if zeroCrossings > 0 {
+			// If we crossed boundaries to get to 0, the last crossing IS the ending at 0
+			// So count all crossings (the last one is the ending)
+			return zeroCrossings
+		} else {
+			// No crossings, just ending at 0
+			return 1
+		}
+	} else {
+		// Count crossings only if we don't end at 0
+		timesAtZero := zeroCrossings
+		if dial == 0 && zeroCrossings <= 1 {
+			// If we start at 0 and only cross 1 boundary, don't count it
+			timesAtZero = 0
+		}
+		return timesAtZero
+	}
+}
+
 func TestL423Operation(t *testing.T) {
 	// Test L423 operation starting from dial = 50
 	// Expected: 50 - 423 = -373
@@ -191,27 +224,9 @@ func TestR350Operation(t *testing.T) {
 	// Count zero crossings
 	zeroCrossings := countZeroCrossings(dial, "R", 350)
 	
-	// Count times at zero using the correct logic
+	// Count times at zero using test helper
+	timesAtZero := computeTimesAtZero(dial, result, zeroCrossings)
 	endsAtZero := (result == 0)
-	timesAtZero := 0
-	if endsAtZero {
-		// Always count ending at 0
-		if zeroCrossings > 0 {
-			// If we crossed boundaries to get to 0, the last crossing IS the ending at 0
-			// So count all crossings (the last one is the ending)
-			timesAtZero = zeroCrossings
-		} else {
-			// No crossings, just ending at 0
-			timesAtZero = 1
-		}
-	} else {
-		// Count crossings only if we don't end at 0
-		timesAtZero = zeroCrossings
-		if dial == 0 && zeroCrossings <= 1 {
-			// If we start at 0 and only cross 1 boundary, don't count it
-			timesAtZero = 0
-		}
-	}
 	
 	// R350: crosses boundaries at 100, 200, 300, 400 (4 crossings), ends at 0
 	// The last crossing (400) brings us to 0, so that crossing IS the ending at 0
@@ -240,21 +255,9 @@ func TestR3EndingAtZero(t *testing.T) {
 	// Apply the operation
 	newDial := processDialOperation(dial, "R", 3)
 	
-	// Count times at zero using the correct logic
+	// Count times at zero using test helper
+	timesAtZero := computeTimesAtZero(dial, newDial, zeroCrossings)
 	endsAtZero := (newDial == 0)
-	timesAtZero := 0
-	if endsAtZero {
-		if zeroCrossings > 0 {
-			timesAtZero = zeroCrossings
-		} else {
-			timesAtZero = 1
-		}
-	} else {
-		timesAtZero = zeroCrossings
-		if dial == 0 && zeroCrossings <= 1 {
-			timesAtZero = 0
-		}
-	}
 	
 	// Update running sum
 	runningSum += timesAtZero
@@ -302,21 +305,9 @@ func TestR1000Operation(t *testing.T) {
 	// Apply the operation
 	newDial := processDialOperation(dial, "R", 1000)
 	
-	// Count times at zero using the correct logic
+	// Count times at zero using test helper
+	timesAtZero := computeTimesAtZero(dial, newDial, zeroCrossings)
 	endsAtZero := (newDial == 0)
-	timesAtZero := 0
-	if endsAtZero {
-		if zeroCrossings > 0 {
-			timesAtZero = zeroCrossings
-		} else {
-			timesAtZero = 1
-		}
-	} else {
-		timesAtZero = zeroCrossings
-		if dial == 0 && zeroCrossings <= 1 {
-			timesAtZero = 0
-		}
-	}
 	
 	// Verify dial wraps back to 50
 	if newDial != 50 {
@@ -339,6 +330,331 @@ func TestR1000Operation(t *testing.T) {
 	// Verify it doesn't end at 0
 	if endsAtZero {
 		t.Errorf("R1000: should not end at 0, but got newDial=%d", newDial)
+	}
+}
+
+// TestCalculateTimesAtZero_StartAtZeroR100 tests the edge case where we start at 0 and rotate R100
+// Expected: Start at 0, R100 crosses 1 boundary (0->100), ends at 0
+// Since we start at 0 and only cross once, and we end at 0, the crossing IS the ending
+// So timesAtZero should be 1 (the crossing/ending at 0)
+func TestCalculateTimesAtZero_StartAtZeroR100(t *testing.T) {
+	start := 0
+	op := "R"
+	num := 100
+	
+	zeroCrossings := countZeroCrossings(start, op, num)
+	newDial := processDialOperation(start, op, num)
+	endsAtZero := (newDial == 0)
+	
+	timesAtZero := calculateTimesAtZero(start, zeroCrossings, endsAtZero)
+	displayCrossings := shouldDisplayCrossings(start, zeroCrossings, endsAtZero)
+	
+	// Verify dial ends at 0
+	if newDial != 0 {
+		t.Errorf("R100 from 0: expected dial to end at 0, got %d", newDial)
+	}
+	
+	// Verify zero crossings (should be 1: crosses 100 boundary)
+	expectedZeroCrossings := 1
+	if zeroCrossings != expectedZeroCrossings {
+		t.Errorf("R100 zeroCrossings: got %d, expected %d", zeroCrossings, expectedZeroCrossings)
+	}
+	
+	// Verify times at zero: since we end at 0 and have crossings, count all crossings (1)
+	expectedTimesAtZero := 1
+	if timesAtZero != expectedTimesAtZero {
+		t.Errorf("R100 timesAtZero: got %d, expected %d (zeroCrossings=%d, endsAtZero=%v)", 
+			timesAtZero, expectedTimesAtZero, zeroCrossings, endsAtZero)
+	}
+	
+	// Verify display crossings: since we end at 0, don't display "during this rotation"
+	expectedDisplayCrossings := 0
+	if displayCrossings != expectedDisplayCrossings {
+		t.Errorf("R100 displayCrossings: got %d, expected %d (should not display when ending at 0)", 
+			displayCrossings, expectedDisplayCrossings)
+	}
+}
+
+// TestCalculateTimesAtZero_StartAtZeroR1 tests the edge case where we start at 0 and rotate R1
+// Expected: Start at 0, R1 crosses 0 boundaries (0->1), ends at 1
+// Since we start at 0 and cross 0 times (zeroCrossings <= 1), don't count it
+// So timesAtZero should be 0
+func TestCalculateTimesAtZero_StartAtZeroR1(t *testing.T) {
+	start := 0
+	op := "R"
+	num := 1
+	
+	zeroCrossings := countZeroCrossings(start, op, num)
+	newDial := processDialOperation(start, op, num)
+	endsAtZero := (newDial == 0)
+	
+	timesAtZero := calculateTimesAtZero(start, zeroCrossings, endsAtZero)
+	displayCrossings := shouldDisplayCrossings(start, zeroCrossings, endsAtZero)
+	
+	// Verify dial ends at 1 (not 0)
+	if newDial != 1 {
+		t.Errorf("R1 from 0: expected dial to end at 1, got %d", newDial)
+	}
+	
+	// Verify zero crossings (should be 0: no boundary crossed)
+	expectedZeroCrossings := 0
+	if zeroCrossings != expectedZeroCrossings {
+		t.Errorf("R1 zeroCrossings: got %d, expected %d", zeroCrossings, expectedZeroCrossings)
+	}
+	
+	// Verify times at zero: start at 0, cross <= 1, don't end at 0 -> should be 0
+	expectedTimesAtZero := 0
+	if timesAtZero != expectedTimesAtZero {
+		t.Errorf("R1 timesAtZero: got %d, expected %d (start=0, zeroCrossings=%d, endsAtZero=%v)", 
+			timesAtZero, expectedTimesAtZero, zeroCrossings, endsAtZero)
+	}
+	
+	// Verify display crossings: start at 0, cross <= 1, don't end at 0 -> should be 0
+	expectedDisplayCrossings := 0
+	if displayCrossings != expectedDisplayCrossings {
+		t.Errorf("R1 displayCrossings: got %d, expected %d (start=0, zeroCrossings=%d)", 
+			displayCrossings, expectedDisplayCrossings, zeroCrossings)
+	}
+}
+
+// TestCalculateTimesAtZero_Start50R50 tests the case where we start at 50 and rotate R50
+// Expected: Start at 50, R50 crosses 1 boundary (50->100), ends at 0
+// Since we don't start at 0, we count normally: the crossing IS the ending at 0
+// So timesAtZero should be 1
+func TestCalculateTimesAtZero_Start50R50(t *testing.T) {
+	start := 50
+	op := "R"
+	num := 50
+	
+	zeroCrossings := countZeroCrossings(start, op, num)
+	newDial := processDialOperation(start, op, num)
+	endsAtZero := (newDial == 0)
+	
+	timesAtZero := calculateTimesAtZero(start, zeroCrossings, endsAtZero)
+	displayCrossings := shouldDisplayCrossings(start, zeroCrossings, endsAtZero)
+	
+	// Verify dial ends at 0
+	if newDial != 0 {
+		t.Errorf("R50 from 50: expected dial to end at 0, got %d", newDial)
+	}
+	
+	// Verify zero crossings (should be 1: crosses 100 boundary)
+	expectedZeroCrossings := 1
+	if zeroCrossings != expectedZeroCrossings {
+		t.Errorf("R50 zeroCrossings: got %d, expected %d", zeroCrossings, expectedZeroCrossings)
+	}
+	
+	// Verify times at zero: since we end at 0 and have crossings, count all crossings (1)
+	expectedTimesAtZero := 1
+	if timesAtZero != expectedTimesAtZero {
+		t.Errorf("R50 timesAtZero: got %d, expected %d (zeroCrossings=%d, endsAtZero=%v)", 
+			timesAtZero, expectedTimesAtZero, zeroCrossings, endsAtZero)
+	}
+	
+	// Verify display crossings: since we end at 0, don't display "during this rotation"
+	expectedDisplayCrossings := 0
+	if displayCrossings != expectedDisplayCrossings {
+		t.Errorf("R50 displayCrossings: got %d, expected %d (should not display when ending at 0)", 
+			displayCrossings, expectedDisplayCrossings)
+	}
+}
+
+// TestR50R50R100R150 tests a sequence of operations: R50, R50, R100, R150
+// Starting dial: 50
+// Expected sequence:
+//   R50: 50 + 50 = 100 -> wraps to 0, crosses 1 boundary, ends at 0 -> timesAtZero = 1
+//   R50: 0 + 50 = 50, no boundary crossed, ends at 50 -> timesAtZero = 0 (start at 0, cross <= 1)
+//   R100: 50 + 100 = 150 -> wraps to 50, crosses 1 boundary, ends at 50 -> timesAtZero = 1
+//   R150: 50 + 150 = 200 -> wraps to 0, crosses 2 boundaries, ends at 0 -> timesAtZero = 2
+// Total timesAtZero: 1 + 0 + 1 + 2 = 4
+func TestR50R50R100R150(t *testing.T) {
+	dial := 50
+	totalTimesAtZero := 0
+	runningSumCrossings := 0
+	
+	operations := []struct {
+		op              string
+		num             int
+		expectedDial    int
+		expectedTimesAtZero int
+	}{
+		{"R", 50, 0, 1},   // R50: 50 -> 0, crosses 1 boundary, ends at 0
+		{"R", 50, 50, 0},  // R50: 0 -> 50, no boundary crossed
+		{"R", 100, 50, 1}, // R100: 50 -> 50 (150 wraps), crosses 1 boundary
+		{"R", 150, 0, 2},  // R150: 50 -> 0 (200 wraps), crosses 2 boundaries, ends at 0
+	}
+	
+	for i, op := range operations {
+		zeroCrossings := countZeroCrossings(dial, op.op, op.num)
+		newDial := processDialOperation(dial, op.op, op.num)
+		timesAtZero := computeTimesAtZero(dial, newDial, zeroCrossings)
+		
+		totalTimesAtZero += timesAtZero
+		runningSumCrossings += timesAtZero
+		
+		t.Logf("Operation %d: %s%d", i+1, op.op, op.num)
+		t.Logf("  Dial: %d -> %d", dial, newDial)
+		t.Logf("  Zero crossings: %d", zeroCrossings)
+		t.Logf("  Times at zero: %d", timesAtZero)
+		t.Logf("  Running sum: %d", runningSumCrossings)
+		
+		// Verify dial position
+		if newDial != op.expectedDial {
+			t.Errorf("Operation %d (%s%d): dial should be %d but got %d", 
+				i+1, op.op, op.num, op.expectedDial, newDial)
+		}
+		
+		// Verify times at zero
+		if timesAtZero != op.expectedTimesAtZero {
+			t.Errorf("Operation %d (%s%d): timesAtZero should be %d but got %d", 
+				i+1, op.op, op.num, op.expectedTimesAtZero, timesAtZero)
+		}
+		
+		dial = newDial
+	}
+	
+	// Verify total times at zero
+	expectedTotalTimesAtZero := 4
+	if totalTimesAtZero != expectedTotalTimesAtZero {
+		t.Errorf("Total timesAtZero: got %d, expected %d", totalTimesAtZero, expectedTotalTimesAtZero)
+	}
+	
+	// Verify final dial position
+	expectedFinalDial := 0
+	if dial != expectedFinalDial {
+		t.Errorf("Final dial position: got %d, expected %d", dial, expectedFinalDial)
+	}
+}
+
+// TestL50R50L50 tests a sequence of operations: L50, R50, L50
+// Starting dial: 50
+// Expected sequence:
+//   L50: 50 - 50 = 0, passes through 0, ends at 0 -> timesAtZero = 1
+//   R50: 0 + 50 = 50, no boundary crossed, ends at 50 -> timesAtZero = 0 (start at 0, cross == 0)
+//   L50: 50 - 50 = 0, passes through 0, ends at 0 -> timesAtZero = 1
+// Total timesAtZero: 1 + 0 + 1 = 2
+func TestL50R50L50(t *testing.T) {
+	dial := 50
+	totalTimesAtZero := 0
+	runningSumCrossings := 0
+	
+	operations := []struct {
+		op              string
+		num             int
+		expectedDial    int
+		expectedTimesAtZero int
+	}{
+		{"L", 50, 0, 1},   // L50: 50 -> 0, no boundary crossed, ends at 0
+		{"R", 50, 50, 0},  // R50: 0 -> 50, no boundary crossed
+		{"L", 50, 0, 1},   // L50: 50 -> 0, no boundary crossed, ends at 0
+	}
+	
+	for i, op := range operations {
+		zeroCrossings := countZeroCrossings(dial, op.op, op.num)
+		newDial := processDialOperation(dial, op.op, op.num)
+		timesAtZero := computeTimesAtZero(dial, newDial, zeroCrossings)
+		
+		totalTimesAtZero += timesAtZero
+		runningSumCrossings += timesAtZero
+		
+		t.Logf("Operation %d: %s%d", i+1, op.op, op.num)
+		t.Logf("  Dial: %d -> %d", dial, newDial)
+		t.Logf("  Zero crossings: %d", zeroCrossings)
+		t.Logf("  Times at zero: %d", timesAtZero)
+		t.Logf("  Running sum: %d", runningSumCrossings)
+		
+		// Verify dial position
+		if newDial != op.expectedDial {
+			t.Errorf("Operation %d (%s%d): dial should be %d but got %d", 
+				i+1, op.op, op.num, op.expectedDial, newDial)
+		}
+		
+		// Verify times at zero
+		if timesAtZero != op.expectedTimesAtZero {
+			t.Errorf("Operation %d (%s%d): timesAtZero should be %d but got %d", 
+				i+1, op.op, op.num, op.expectedTimesAtZero, timesAtZero)
+		}
+		
+		dial = newDial
+	}
+	
+	// Verify total times at zero
+	expectedTotalTimesAtZero := 2
+	if totalTimesAtZero != expectedTotalTimesAtZero {
+		t.Errorf("Total timesAtZero: got %d, expected %d", totalTimesAtZero, expectedTotalTimesAtZero)
+	}
+	
+	// Verify final dial position
+	expectedFinalDial := 0
+	if dial != expectedFinalDial {
+		t.Errorf("Final dial position: got %d, expected %d", dial, expectedFinalDial)
+	}
+}
+
+// TestL50L50L100L150 tests a sequence of operations: L50, L50, L100, L150
+// Starting dial: 50
+// Expected sequence:
+//   L50: 50 - 50 = 0, no boundary crossed, ends at 0 -> timesAtZero = 1
+//   L50: 0 - 50 = -50 -> wraps to 50, crosses 1 boundary, ends at 50 -> timesAtZero = 0 (start at 0, cross <= 1)
+//   L100: 50 - 100 = -50 -> wraps to 50, crosses 1 boundary, ends at 50 -> timesAtZero = 1
+//   L150: 50 - 150 = -100 -> wraps to 0, crosses 2 boundaries, ends at 0 -> timesAtZero = 2
+// Total timesAtZero: 1 + 0 + 1 + 2 = 4
+func TestL50L50L100L150(t *testing.T) {
+	dial := 50
+	totalTimesAtZero := 0
+	runningSumCrossings := 0
+	
+	operations := []struct {
+		op              string
+		num             int
+		expectedDial    int
+		expectedTimesAtZero int
+	}{
+		{"L", 50, 0, 1},   // L50: 50 -> 0, no boundary crossed, ends at 0
+		{"L", 50, 50, 0},  // L50: 0 -> 50 (wraps from -50), crosses 1 boundary
+		{"L", 100, 50, 1}, // L100: 50 -> 50 (wraps from -50), crosses 1 boundary
+		{"L", 150, 0, 2},  // L150: 50 -> 0 (wraps from -100), crosses 2 boundaries, ends at 0
+	}
+	
+	for i, op := range operations {
+		zeroCrossings := countZeroCrossings(dial, op.op, op.num)
+		newDial := processDialOperation(dial, op.op, op.num)
+		timesAtZero := computeTimesAtZero(dial, newDial, zeroCrossings)
+		
+		totalTimesAtZero += timesAtZero
+		runningSumCrossings += timesAtZero
+		
+		t.Logf("Operation %d: %s%d", i+1, op.op, op.num)
+		t.Logf("  Dial: %d -> %d", dial, newDial)
+		t.Logf("  Zero crossings: %d", zeroCrossings)
+		t.Logf("  Times at zero: %d", timesAtZero)
+		t.Logf("  Running sum: %d", runningSumCrossings)
+		
+		// Verify dial position
+		if newDial != op.expectedDial {
+			t.Errorf("Operation %d (%s%d): dial should be %d but got %d", 
+				i+1, op.op, op.num, op.expectedDial, newDial)
+		}
+		
+		// Verify times at zero
+		if timesAtZero != op.expectedTimesAtZero {
+			t.Errorf("Operation %d (%s%d): timesAtZero should be %d but got %d", 
+				i+1, op.op, op.num, op.expectedTimesAtZero, timesAtZero)
+		}
+		
+		dial = newDial
+	}
+	
+	// Verify total times at zero
+	expectedTotalTimesAtZero := 4
+	if totalTimesAtZero != expectedTotalTimesAtZero {
+		t.Errorf("Total timesAtZero: got %d, expected %d", totalTimesAtZero, expectedTotalTimesAtZero)
+	}
+	
+	// Verify final dial position
+	expectedFinalDial := 0
+	if dial != expectedFinalDial {
+		t.Errorf("Final dial position: got %d, expected %d", dial, expectedFinalDial)
 	}
 }
 

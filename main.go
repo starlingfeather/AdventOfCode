@@ -26,7 +26,10 @@ func processDialOperation(dial int, op string, num int) int {
 	return dial
 }
 
-// countZeroCrossings counts how many times the dial passes through 0 during a single operation
+// countZeroCrossings counts how many times the dial passes through zero (position 0)
+// during a single rotation operation, excluding the starting position.
+// Uses unwrapped values to detect when the rotation crosses 0, 100, -100, etc.
+// (all representing the same dial position after modulo 100).
 func countZeroCrossings(startDial int, op string, num int) int {
 	var newDial int
 	if op == "L" {
@@ -35,38 +38,104 @@ func countZeroCrossings(startDial int, op string, num int) int {
 		newDial = startDial + num
 	}
 
-	// Count how many times we cross a multiple of 100 boundary
-	// Each time we cross a 100-boundary, we pass through 0 (either 99->0 or 0->99)
-	// For example: 50 + 423 = 473 crosses boundaries at 100, 200, 300, 400 = 4 times
-	// For example: 50 - 423 = -373 crosses boundaries at 0, -100, -200, -300 = 4 times
+	// Simulate step-by-step: count when s%100 == 0 during rotation (excluding start)
+	count := 0
 	
-	// Calculate how many 100-boundaries we cross
-	minDial := startDial
-	maxDial := newDial
-	if newDial < startDial {
-		minDial = newDial
-		maxDial = startDial
+	if newDial > startDial {
+		// Forward: count multiples in (startDial, newDial]
+		start := startDial + 1
+		end := newDial
+		for i := ((start + 99) / 100) * 100; i <= end; i += 100 {
+			count++
+		}
+	} else if newDial < startDial {
+		// Backward: count multiples in [newDial, startDial)
+		// Find first multiple >= newDial
+		firstMultiple := (newDial / 100) * 100
+		if firstMultiple < newDial {
+			// Round up to next multiple
+			if newDial < 0 {
+				firstMultiple = ((newDial - 99) / 100) * 100
+			} else {
+				firstMultiple += 100
+			}
+		}
+		// Count all multiples in range
+		for i := firstMultiple; i < startDial; i += 100 {
+			count++
+		}
 	}
 	
-	minHundreds := minDial / 100
-	maxHundreds := maxDial / 100
-	
-	// If we cross from positive to negative or vice versa, we cross 0
-	if (startDial >= 0 && newDial < 0) || (startDial < 0 && newDial >= 0) {
-		// Cross zero: count boundaries on both sides plus the zero crossing itself
-		return abs(minHundreds) + abs(maxHundreds) + 1
+	return count
+}
+
+// Constants for zero-crossing logic
+const (
+	ONE_CROSSING = 1  // Threshold for single crossing special case
+	ZERO_VALUE   = 0  // Dial value representing zero
+)
+
+// calculateTimesAtZero calculates the total number of times the dial points at zero
+// during an operation, accounting for crossings and ending position.
+//
+// Business rules:
+//   - If the dial ends at zero: count all crossings (the last crossing is the ending at zero)
+//   - If the dial doesn't end at zero: count crossings, except for the special case
+//     where we start at zero and cross 0 boundaries (don't count the starting position)
+//
+// Edge cases:
+//   - Start at 0: If we start at 0 and cross 0 boundaries, don't count it (returns 0)
+//   - End at 0: Always count ending at 0, which may be part of crossings or standalone
+//   - Zero crossings: Special handling when start=0 and crossings==0
+func calculateTimesAtZero(start int, zeroCrossings int, endsAtZero bool) int {
+	if endsAtZero {
+		// Always count ending at 0
+		if zeroCrossings > 0 {
+			// If we crossed boundaries to get to 0, the last crossing IS the ending at 0
+			// So count all crossings (the last one is the ending)
+			return zeroCrossings
+		} else {
+			// No crossings, just ending at 0
+			return ONE_CROSSING
+		}
 	} else {
-		// Same side of 0, count the difference in hundreds
-		return abs(maxHundreds - minHundreds)
+		// Count crossings only if we don't end at 0
+		timesAtZero := zeroCrossings
+		if start == ZERO_VALUE && zeroCrossings == 0 {
+			// If we start at 0 and don't cross any boundaries, don't count the start position
+			timesAtZero = ZERO_VALUE
+		}
+		return timesAtZero
 	}
 }
 
-// abs returns the absolute value of an integer
-func abs(x int) int {
-	if x < 0 {
-		return -x
+// shouldDisplayCrossings calculates how many zero crossings should be displayed
+// in the output message for a rotation operation.
+//
+// Business rules:
+//   - Only show crossings if we don't end at zero (ending at zero is shown separately)
+//   - If we start at zero: only display if we cross more than one boundary
+//   - If we start at zero and cross once or less: don't display (returns 0)
+//
+// Edge cases:
+//   - Start at 0: Only display if crossings > 1 (single crossing from 0 is not displayed)
+//   - End at 0: Never display crossings (ending at 0 is shown without "during this rotation")
+//   - Single crossing: When start=0 and crossings<=1, return 0
+func shouldDisplayCrossings(start int, zeroCrossings int, endsAtZero bool) int {
+	if endsAtZero {
+		// Don't show "during this rotation" if we end at 0
+		return ZERO_VALUE
 	}
-	return x
+	
+	// Only show crossings if we don't end at 0
+	displayCrossings := zeroCrossings
+	if start == ZERO_VALUE {
+		// If we start at 0, only display if we cross more than 1 boundary
+		if zeroCrossings <= ONE_CROSSING {
+			displayCrossings = ZERO_VALUE
+		}
+	}
+	return displayCrossings
 }
 
 func main() {
@@ -133,48 +202,16 @@ func main() {
 		// Count total times dial points at 0
 		endsAtZero := (newDial == 0)
 		
-		// Rule: 
-		// 1. Always count when we END at 0 (regardless of starting condition)
-		// 2. Count crossings that happen during rotation, but if the last crossing brings us to 0,
-		//    that crossing IS the ending at 0 (don't double-count)
-		timesAtZero := 0
-		if endsAtZero {
-			// Always count ending at 0
-			if zeroCrossings > 0 {
-				// If we crossed boundaries to get to 0, the last crossing IS the ending at 0
-				// So count all crossings (the last one is the ending)
-				timesAtZero = zeroCrossings
-			} else {
-				// No crossings, just ending at 0
-				timesAtZero = 1
-			}
-		} else {
-			// Count crossings only if we don't end at 0
-			timesAtZero = zeroCrossings
-			if dial == 0 && zeroCrossings <= 1 {
-				// If we start at 0 and only cross 1 boundary, don't count it
-				timesAtZero = 0
-			}
-		}
+		// Calculate times at zero using helper function
+		timesAtZero := calculateTimesAtZero(dial, zeroCrossings, endsAtZero)
 		
 		// Count operations where dial equals zero (ends at 0) - separate count
 		if endsAtZero {
 			equalsZeroCount++
 		}
 		
-		// For display: only show "during this rotation" if we cross boundaries AND don't end at 0
-		// If we end at 0, don't show "during this rotation" (even if we crossed to get there)
-		displayCrossings := 0
-		if !endsAtZero {
-			// Only show crossings if we don't end at 0
-			displayCrossings = zeroCrossings
-			if dial == 0 {
-				// If we start at 0, only display if we cross more than 1 boundary
-				if zeroCrossings <= 1 {
-					displayCrossings = 0
-				}
-			}
-		}
+		// Calculate display crossings using helper function
+		displayCrossings := shouldDisplayCrossings(dial, zeroCrossings, endsAtZero)
 		
 		// Update the total count of times dial points at 0
 		zeroCrossingsCount += timesAtZero
